@@ -1,3 +1,4 @@
+
 name: Build Noor Alhuda APK
 
 on:
@@ -18,34 +19,55 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Flutter
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
-      - name: Extract source
+      - name: Check source ZIP
         run: |
-          mkdir app_source
+          test -f noor_alhuda_full_features.zip || {
+            echo "ERROR: ZIP file not found"
+            ls -la
+            exit 1
+          }
+
+      - name: Extract Flutter project
+        run: |
+          mkdir -p app_source
           unzip -q noor_alhuda_full_features.zip -d app_source
-          find app_source -name pubspec.yaml
 
-            - name: Build APK
+      - name: Locate Flutter project
+        id: project
         run: |
-          PROJECT_DIR=$(find app_source -name pubspec.yaml -print -quit | xargs dirname)
+          PUBSPEC=$(find app_source -name pubspec.yaml -type f -print -quit)
 
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: pubspec.yaml not found"
+          if [ -z "$PUBSPEC" ]; then
+            echo "ERROR: pubspec.yaml not found in ZIP"
             find app_source -maxdepth 4 -type f
             exit 1
           fi
 
-          cd "$PROJECT_DIR"
+          PROJECT_DIR=$(dirname "$PUBSPEC")
+          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Flutter project: $PROJECT_DIR"
+
+      - name: Install dependencies
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          flutter --version
           flutter clean
           flutter pub get
+
+      - name: Build release APK
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
           flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Noor-Alhuda-APK
-          path: app_source/**/build/app/outputs/flutter-apk/app-release.apk
+          path: ${{ steps.project.outputs.dir }}/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
