@@ -29,10 +29,18 @@ jobs:
           unzip -q noor_alhuda_full_features.zip -d app_source
           find app_source -name pubspec.yaml
 
-      - name: Build APK
+            - name: Build APK
         run: |
-          PROJECT_DIR=$(dirname "$(find app_source -name pubspec.yaml | head -1)")
+          PROJECT_DIR=$(find app_source -name pubspec.yaml -print -quit | xargs dirname)
+
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "ERROR: pubspec.yaml not found"
+            find app_source -maxdepth 4 -type f
+            exit 1
+          fi
+
           cd "$PROJECT_DIR"
+          flutter clean
           flutter pub get
           flutter build apk --release
 
