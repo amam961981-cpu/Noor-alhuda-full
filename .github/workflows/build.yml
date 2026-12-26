@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - '**.zip'
+      - 'noor_alhuda_full_features.zip'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -26,12 +26,13 @@ jobs:
       - name: Extract source
         run: |
           mkdir app_source
-          unzip -q noor_alhuda_flutter_source_ready.zip -d app_source
+          unzip -q noor_alhuda_full_features.zip -d app_source
           find app_source -name pubspec.yaml
 
       - name: Build APK
         run: |
-          cd "$(dirname "$(find app_source -name pubspec.yaml | head -1)")"
+          PROJECT_DIR=$(dirname "$(find app_source -name pubspec.yaml | head -1)")
+          cd "$PROJECT_DIR"
           flutter pub get
           flutter build apk --release
 
