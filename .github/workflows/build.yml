@@ -16,8 +16,14 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -25,45 +31,35 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Check source ZIP
-        run: |
-          test -f noor_alhuda_full_features.zip || {
-            echo "ERROR: ZIP file not found"
-            ls -la
-            exit 1
-          }
-
-      - name: Extract Flutter project
+      - name: Extract source
         run: |
           mkdir -p app_source
           unzip -q noor_alhuda_full_features.zip -d app_source
 
-      - name: Locate Flutter project
+      - name: Locate project
         id: project
         run: |
-          PUBSPEC=$(find app_source -name pubspec.yaml -type f -print -quit)
-
-          if [ -z "$PUBSPEC" ]; then
-            echo "ERROR: pubspec.yaml not found in ZIP"
-            find app_source -maxdepth 4 -type f
+          FILE=$(find app_source -name pubspec.yaml -print -quit)
+          if [ -z "$FILE" ]; then
+            echo "Flutter project not found"
             exit 1
           fi
+          echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
 
-          PROJECT_DIR=$(dirname "$PUBSPEC")
-          echo "dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Flutter project: $PROJECT_DIR"
-
+      - name: Generate Android files
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          flutter create --platforms=android --org com.nooralhuda .
+      
       - name: Install dependencies
         working-directory: ${{ steps.project.outputs.dir }}
         run: |
-          flutter --version
           flutter clean
           flutter pub get
 
-      - name: Build release APK
+      - name: Build APK
         working-directory: ${{ steps.project.outputs.dir }}
-        run: |
-          flutter build apk --release
+        run: flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
