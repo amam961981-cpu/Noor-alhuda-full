@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'noor_alhuda_full_features.zip'
+      - 'noor_alhuda_fixed_source.zip'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -16,54 +16,55 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout
+      - name: Get source
         uses: actions/checkout@v4
 
-      - name: Setup Java
+      - name: Install Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Flutter
+      - name: Install Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          cache: true
 
-      - name: Extract source
+      - name: Extract new ZIP
         run: |
-          mkdir -p app_source
-          unzip -q noor_alhuda_full_features.zip -d app_source
+          unzip -q noor_alhuda_fixed_source.zip -d extracted
 
-      - name: Locate project
-        id: project
+      - name: Find Flutter project
+        shell: bash
         run: |
-          FILE=$(find app_source -name pubspec.yaml -print -quit)
-          if [ -z "$FILE" ]; then
-            echo "Flutter project not found"
+          PROJECT_DIR=$(find extracted -name pubspec.yaml | head -n 1 | xargs dirname)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Flutter project not found in ZIP"
             exit 1
           fi
-          echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
-      - name: Generate Android files
-        working-directory: ${{ steps.project.outputs.dir }}
+      - name: Prepare Android
         run: |
-          flutter create --platforms=android --org com.nooralhuda .
-      
-      - name: Install dependencies
-        working-directory: ${{ steps.project.outputs.dir }}
+          cd "$PROJECT_DIR"
+          if [ ! -d android ]; then
+            flutter create --platforms=android --org com.nooralhuda .
+          fi
+
+      - name: Get dependencies
         run: |
+          cd "$PROJECT_DIR"
           flutter clean
           flutter pub get
 
       - name: Build APK
-        working-directory: ${{ steps.project.outputs.dir }}
-        run: flutter build apk --release
+        run: |
+          cd "$PROJECT_DIR"
+          flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Noor-Alhuda-APK
-          path: ${{ steps.project.outputs.dir }}/build/app/outputs/flutter-apk/app-release.apk
+          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
