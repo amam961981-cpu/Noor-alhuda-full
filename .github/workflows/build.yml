@@ -1,11 +1,11 @@
 
-name: Build Noor Alhuda APK
+name: Build Noor Alhuda Plus APK
 
 on:
   workflow_dispatch:
   push:
     paths:
-      - 'noor_alhuda_murattal_mujawwad_offline.zip'
+      - 'noor elhoda plus'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -14,77 +14,47 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-    
-      - name: Configure Android SDK
+      - name: Install 7zip
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
-          ls -la "$ANDROID_HOME"
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
 
-      - name: Accept Android Licenses
+      - name: Extract Source Archive
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-
-      - name: Install Android Components
-        run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
-
-      - name: Install Flutter
-        run: |
-          git clone https://github.com/flutter/flutter.git \
-            --depth 1 -b stable "$HOME/flutter"
-          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
-
-      - name: Verify Flutter
-        run: |
-          flutter --version
-          flutter doctor -v
-
-      - name: Extract Application
-        run: |
-          test -f noor_alhuda_murattal_mujawwad_offline.zip
-          mkdir -p app_source
-          unzip -q noor_alhuda_murattal_mujawwad_offline.zip -d app_source
+          mkdir -p extracted
+          7z x "noor elhoda plus" -oextracted -y
 
       - name: Locate Flutter Project
-        id: project
         run: |
-          PROJECT=$(find app_source -name pubspec.yaml -printf '%h\n' | head -n 1)
-          if [ -z "$PROJECT" ]; then
-            echo "Flutter project not found inside ZIP"
+          PROJECT_DIR=$(find extracted -name pubspec.yaml -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Flutter project not found!"
             exit 1
           fi
-          echo "path=$PROJECT" >> "$GITHUB_OUTPUT"
-          echo "Project found: $PROJECT"
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
-      - name: Get Flutter Dependencies
-        working-directory: ${{ steps.project.outputs.path }}
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter Dependencies
         run: flutter pub get
+        working-directory: ${{ env.PROJECT_DIR }}
 
-      - name: Build Release APK
-        working-directory: ${{ steps.project.outputs.path }}
+      - name: Build APK
         run: flutter build apk --release
+        working-directory: ${{ env.PROJECT_DIR }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Noor-Alhuda-APK
-          path: ${{ steps.project.outputs.path }}/build/app/outputs/flutter-apk/app-release.apk
+          name: Noor-Alhuda-Plus-APK
+          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 7
