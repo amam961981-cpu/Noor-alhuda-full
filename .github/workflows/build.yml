@@ -4,9 +4,8 @@ name: Build Noor Alhuda Plus APK
 on:
   workflow_dispatch:
   push:
-    paths:
-      - 'noor elhoda plus'
-      - '.github/workflows/build.yml'
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -19,42 +18,47 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Install 7zip
+      - name: Install Archive Tools
         run: |
           sudo apt-get update
           sudo apt-get install -y p7zip-full
 
-      - name: Extract Source Archive
+      - name: Extract Project
         run: |
           mkdir -p extracted
           7z x "noor elhoda plus" -oextracted -y
 
-      - name: Locate Flutter Project
+      - name: Find Flutter Project
         run: |
-          PROJECT_DIR=$(find extracted -name pubspec.yaml -printf '%h\n' | head -n 1)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "Flutter project not found!"
+          PROJECT=$(find extracted -name pubspec.yaml -printf '%h\n' | head -n 1)
+
+          if [ -z "$PROJECT" ]; then
+            echo "Flutter project not found"
             exit 1
           fi
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
-      - name: Install Flutter
+          echo "PROJECT=$PROJECT" >> $GITHUB_ENV
+
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           cache: true
 
-      - name: Flutter Dependencies
+      - name: Get Dependencies
         run: flutter pub get
-        working-directory: ${{ env.PROJECT_DIR }}
+        working-directory: ${{ env.PROJECT }}
 
       - name: Build APK
-        run: flutter build apk --release
-        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          flutter clean
+          flutter pub get
+          flutter build apk --release
+        working-directory: ${{ env.PROJECT }}
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Noor-Alhuda-Plus-APK
-          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          path: ${{ env.PROJECT }}/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
