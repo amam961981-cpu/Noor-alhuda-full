@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'noor_alhuda_fixed_source.zip'
+      - 'noor_alhuda_murattal_mujawwad_offline.zip'
       - '.github/workflows/build.yml'
 
 permissions:
@@ -16,55 +16,32 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Get source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Install Flutter
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
 
-      - name: Extract new ZIP
+      - name: Extract ZIP
         run: |
-          unzip -q noor_alhuda_fixed_source.zip -d extracted
+          mkdir -p app_source
+          unzip -q noor_alhuda_murattal_mujawwad_offline.zip -d app_source
 
       - name: Find Flutter project
-        shell: bash
         run: |
-          PROJECT_DIR=$(find extracted -name pubspec.yaml | head -n 1 | xargs dirname)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "Flutter project not found in ZIP"
-            exit 1
-          fi
-          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-
-      - name: Prepare Android
-        run: |
-          cd "$PROJECT_DIR"
-          if [ ! -d android ]; then
-            flutter create --platforms=android --org com.nooralhuda .
-          fi
-
-      - name: Get dependencies
-        run: |
-          cd "$PROJECT_DIR"
-          flutter clean
-          flutter pub get
+          find app_source -name pubspec.yaml
 
       - name: Build APK
         run: |
-          cd "$PROJECT_DIR"
+          PROJECT=$(find app_source -name pubspec.yaml -printf '%h\n' | head -n 1)
+          cd "$PROJECT"
+          flutter pub get
           flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Noor-Alhuda-APK
-          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
+          path: app_source/**/build/app/outputs/flutter-apk/app-release.apk
