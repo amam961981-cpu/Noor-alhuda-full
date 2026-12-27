@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Java
@@ -31,38 +31,35 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android Components
+      - name: Configure Android SDK
         run: |
-          sdkmanager --install "platform-tools"
-          sdkmanager --install "platforms;android-35"
-          sdkmanager --install "build-tools;35.0.0"
-          yes | sdkmanager --licenses
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> $GITHUB_ENV
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
-      - name: Check Flutter
-        run: |
-          flutter --version
-          flutter doctor -v
+      - name: Flutter Doctor
+        run: flutter doctor -v
 
-      - name: Extract Application
+      - name: Extract ZIP
         run: |
           mkdir -p app_source
           unzip -q noor_alhuda_murattal_mujawwad_offline.zip -d app_source
 
-      - name: Locate Flutter Project
+      - name: Find Project
         run: |
           find app_source -name pubspec.yaml
 
-      - name: Build Release APK
+      - name: Build APK
         run: |
           PROJECT=$(find app_source -name pubspec.yaml -printf '%h\n' | head -n 1)
           if [ -z "$PROJECT" ]; then
-            echo "Flutter project not found!"
+            echo "ERROR: Flutter project not found"
             exit 1
           fi
-          echo "Project: $PROJECT"
           cd "$PROJECT"
           flutter pub get
           flutter build apk --release
@@ -73,4 +70,3 @@ jobs:
           name: Noor-Alhuda-APK
           path: app_source/**/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
-          retention-days: 7
